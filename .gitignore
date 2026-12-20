@@ -434,3 +434,5 @@ dist/
 **/bin/
 **/obj/
 .vs/
+# .NET User Secrets
+**/secrets.json

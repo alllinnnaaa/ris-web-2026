@@ -1,6 +1,9 @@
+
+using backend.Data;
 using backend.Services;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,10 +12,16 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Регистрация сервиса заявок
-builder.Services.AddSingleton<ITicketService, TicketService>();
+// Подключение PostgreSQL через локальные User Secrets
+var connectionString = builder.Configuration
+    .GetConnectionString("Default");
 
-// Обработка ошибок валидации: 400
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(connectionString));
+
+// Сервис заявок работает с базой данных
+builder.Services.AddScoped<ITicketService, TicketService>();
+
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
     options.InvalidModelStateResponseFactory = context =>
@@ -33,7 +42,6 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 
 var app = builder.Build();
 
-// Безопасная обработка неожиданных ошибок: 500
 app.UseExceptionHandler(errorApp =>
 {
     errorApp.Run(async context =>
@@ -70,17 +78,15 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// Проверка работоспособности сервера
 app.MapGet("/health", () => Results.Ok("ok"));
 
-// Информация о приложении
 app.MapGet("/info", (
     IWebHostEnvironment env,
     ITicketService service) => Results.Ok(new
     {
         app = "Energy anomalies API",
         environment = env.EnvironmentName,
-        version = "ЛР8",
+        version = "ЛР 10",
         service = service.Name
     }));
 
