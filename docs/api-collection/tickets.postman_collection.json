@@ -1,0 +1,86 @@
+{
+  "info": {
+    "name": "Energy Anomalies API - Tickets",
+    "description": "Коллекция запросов для лабораторной работы 8. API учёта заявок на проверку аномального энергопотребления.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Получить все заявки",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/tickets"
+      }
+    },
+    {
+      "name": "Получить заявку по ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/tickets/{{ticketId}}"
+      }
+    },
+    {
+      "name": "Создать заявку",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Проверка аномального энергопотребления\",\n  \"meterId\": 1,\n  \"description\": \"Необходимо проверить необычно высокий расход электроэнергии.\"\n}"
+        },
+        "url": "{{baseUrl}}/api/tickets"
+      }
+    },
+    {
+      "name": "Назначить исполнителя",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assigneeUserId\": 2\n}"
+        },
+        "url": "{{baseUrl}}/api/tickets/{{ticketId}}/assignee"
+      }
+    },
+    {
+      "name": "Изменить статус заявки",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"InProgress\"\n}"
+        },
+        "url": "{{baseUrl}}/api/tickets/{{ticketId}}/status"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "ticketId",
+      "value": "1"
+    }
+  ]
+}
