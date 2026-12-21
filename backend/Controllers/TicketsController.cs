@@ -18,27 +18,100 @@ public class TicketsController : ControllerBase
     private readonly ITicketService _service;
     private readonly AppDbContext _db;
 
-    public TicketsController(
-        ITicketService service,
-        AppDbContext db)
+    public TicketsController(ITicketService service, AppDbContext db)
     {
         _service = service;
         _db = db;
     }
 
-    [HttpGet]
-    public ActionResult<IEnumerable<TicketResponse>> GetAll()
+    [HttpGet("current-user")]
+    public ActionResult GetCurrentUser()
     {
-        var tickets = _service.GetAll()
-            .Select(ToResponse);
+        var userId = GetCurrentUserId();
+
+        if (userId == null)
+            return Unauthorized();
+
+        return Ok(new
+        {
+            id = userId.Value,
+            role = User.FindFirstValue(ClaimTypes.Role)
+        });
+    }
+
+    [HttpGet("engineers")]
+    [Authorize(Roles = "dispatcher")]
+    public async Task<ActionResult> GetEngineers()
+    {
+        var engineers = await _db.Users
+            .AsNoTracking()
+            .Where(u => u.Role == "engineer")
+            .OrderBy(u => u.FullName)
+            .Select(u => new
+            {
+                id = u.Id,
+                fullName = u.FullName,
+                username = u.Username
+            })
+            .ToListAsync();
+
+        return Ok(engineers);
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<TicketResponse>>> GetAll()
+    {
+        var tickets = await _db.Tickets
+            .AsNoTracking()
+            .OrderByDescending(t => t.CreatedAt)
+            .Select(t => new TicketResponse
+            {
+                Id = t.Id,
+                Number = t.Number,
+                Title = t.Title,
+                Description = t.Description,
+                Status = t.Status,
+                MeterId = t.MeterId,
+                CreatedByUserId = t.CreatedByUserId,
+                AssigneeUserId = t.AssigneeUserId,
+                AssigneeName = t.AssigneeUserId == null
+                    ? null
+                    : _db.Users
+                        .Where(u => u.Id == t.AssigneeUserId)
+                        .Select(u => u.FullName)
+                        .FirstOrDefault(),
+                CreatedAt = t.CreatedAt
+            })
+            .ToListAsync();
 
         return Ok(tickets);
     }
 
     [HttpGet("{id:int}")]
-    public ActionResult<TicketResponse> GetById(int id)
+    public async Task<ActionResult<TicketResponse>> GetById(int id)
     {
-        var ticket = _service.GetById(id);
+        var ticket = await _db.Tickets
+            .AsNoTracking()
+            .Where(t => t.Id == id)
+            .Select(t => new TicketResponse
+            {
+                Id = t.Id,
+                Number = t.Number,
+                Title = t.Title,
+                Description = t.Description,
+                Status = t.Status,
+                MeterId = t.MeterId,
+                CreatedByUserId = t.CreatedByUserId,
+                AssigneeUserId = t.AssigneeUserId,
+                AssigneeName = t.AssigneeUserId == null
+                    ? null
+                    : _db.Users
+                        .Where(u => u.Id == t.AssigneeUserId)
+                        .Select(u => u.FullName)
+                        .FirstOrDefault(),
+                CreatedAt = t.CreatedAt
+            })
+            .FirstOrDefaultAsync();
 
         if (ticket == null)
         {
@@ -48,7 +121,7 @@ public class TicketsController : ControllerBase
             });
         }
 
-        return Ok(ToResponse(ticket));
+        return Ok(ticket);
     }
 
     [HttpPost]
@@ -88,6 +161,26 @@ public class TicketsController : ControllerBase
             });
         }
 
+        var existingTicket = await _db.Tickets
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == id);
+
+        if (existingTicket == null)
+        {
+            return NotFound(new
+            {
+                error = $"Заявка с id={id} не найдена"
+            });
+        }
+
+        if (existingTicket.AssigneeUserId != null)
+        {
+            return Conflict(new
+            {
+                error = "У этой заявки уже назначен исполнитель."
+            });
+        }
+
         var ticket = _service.AssignAssignee(
             id,
             request.AssigneeUserId
@@ -101,7 +194,15 @@ public class TicketsController : ControllerBase
             });
         }
 
-        return Ok(ToResponse(ticket));
+        var engineerName = await _db.Users
+            .Where(u => u.Id == request.AssigneeUserId)
+            .Select(u => u.FullName)
+            .FirstOrDefaultAsync();
+
+        var response = ToResponse(ticket);
+        response.AssigneeName = engineerName;
+
+        return Ok(response);
     }
 
     [HttpPatch("{id:int}/status")]
@@ -126,14 +227,9 @@ public class TicketsController : ControllerBase
         }
 
         if (existingTicket.AssigneeUserId != userId.Value)
-        {
             return Forbid();
-        }
 
-        var result = _service.ChangeStatus(
-            id,
-            request.Status
-        );
+        var result = _service.ChangeStatus(id, request.Status);
 
         if (result.Ticket == null)
         {
@@ -151,13 +247,18 @@ public class TicketsController : ControllerBase
             });
         }
 
-        return Ok(ToResponse(result.Ticket));
+        var response = ToResponse(result.Ticket);
+        response.AssigneeName = _db.Users
+            .Where(u => u.Id == result.Ticket.AssigneeUserId)
+            .Select(u => u.FullName)
+            .FirstOrDefault();
+
+        return Ok(response);
     }
 
     private int? GetCurrentUserId()
     {
-        var value = User.FindFirstValue(
-            ClaimTypes.NameIdentifier);
+        var value = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         return int.TryParse(value, out var userId)
             ? userId

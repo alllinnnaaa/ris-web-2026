@@ -50,11 +50,19 @@ async function request(path, options = {}) {
   return data
 }
 
-export async function getTickets() {
+export function getTickets() {
   return request('/api/tickets')
 }
 
-export async function createTicket(body) {
+export function getCurrentUser() {
+  return request('/api/tickets/current-user')
+}
+
+export function getEngineers() {
+  return request('/api/tickets/engineers')
+}
+
+export function createTicket(body) {
   return request('/api/tickets', {
     method: 'POST',
     headers: {
@@ -64,12 +72,40 @@ export async function createTicket(body) {
   })
 }
 
+export function assignAssignee(ticketId, assigneeUserId) {
+  return request(`/api/tickets/${ticketId}/assignee`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ assigneeUserId })
+  })
+}
+
+export function changeTicketStatus(ticketId, status) {
+  return request(`/api/tickets/${ticketId}/status`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ status })
+  })
+}
+
 export function describeError(error) {
   if (error instanceof ApiError) {
-    if (error.status === 400) return 'Проверьте введённые данные'
+    if (error.status === 400) {
+      return error.data?.error || 'Проверьте введённые данные'
+    }
+
     if (error.status === 401) return 'Необходимо войти в систему'
     if (error.status === 403) return 'У вас недостаточно прав для этого действия'
     if (error.status === 404) return 'Запись не найдена'
+
+    if (error.status === 409) {
+      return error.data?.error || 'Недопустимое изменение статуса'
+    }
+
     if (error.status >= 500) return 'Сервер не смог обработать запрос'
 
     return `Запрос отклонён (код ${error.status})`

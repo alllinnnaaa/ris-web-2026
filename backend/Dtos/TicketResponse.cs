@@ -1,3 +1,4 @@
+
 namespace backend.Dtos;
 
 public class TicketResponse
@@ -17,6 +18,8 @@ public class TicketResponse
     public int? CreatedByUserId { get; set; }
 
     public int? AssigneeUserId { get; set; }
+
+    public string? AssigneeName { get; set; }
 
     public DateTime CreatedAt { get; set; }
 }
