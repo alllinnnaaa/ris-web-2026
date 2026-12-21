@@ -41,6 +41,24 @@ public class AppDbContext : DbContext
 
             entity.HasAlternateKey(u => u.Email)
                 .HasName("users_email_key");
+
+            entity.Property(u => u.Username)
+                .HasColumnName("username")
+                .HasMaxLength(50)
+                .IsRequired();
+
+            entity.Property(u => u.PasswordHash)
+                .HasColumnName("password_hash")
+                .HasMaxLength(500);
+
+            entity.Property(u => u.Role)
+                .HasColumnName("role")
+                .HasMaxLength(30)
+                .IsRequired();
+
+            entity.HasIndex(u => u.Username)
+                .IsUnique()
+                .HasDatabaseName("users_username_key");
         });
 
         modelBuilder.Entity<Meter>(entity =>

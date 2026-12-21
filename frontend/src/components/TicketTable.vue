@@ -1,3 +1,4 @@
+
 <script setup>
 import { statusLabels } from '../ticketsStore'
 
@@ -13,14 +14,17 @@ defineProps({
         <tr>
           <th>Номер</th>
           <th>Тема</th>
+          <th>Описание</th>
           <th>meterId</th>
           <th>Статус</th>
         </tr>
       </thead>
+
       <tbody>
         <tr v-for="item in items" :key="item.id">
           <td>{{ item.number }}</td>
           <td>{{ item.title }}</td>
+          <td>{{ item.description }}</td>
           <td>{{ item.meterId }}</td>
           <td>
             <span class="badge" :class="'st-' + item.status">

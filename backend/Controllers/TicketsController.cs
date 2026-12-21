@@ -1,22 +1,31 @@
+
+using System.Security.Claims;
+using backend.Data;
 using backend.Dtos;
 using backend.Models;
 using backend.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace backend.Controllers;
 
 [ApiController]
 [Route("api/tickets")]
+[Authorize]
 public class TicketsController : ControllerBase
 {
     private readonly ITicketService _service;
+    private readonly AppDbContext _db;
 
-    public TicketsController(ITicketService service)
+    public TicketsController(
+        ITicketService service,
+        AppDbContext db)
     {
         _service = service;
+        _db = db;
     }
 
-    // Получение всех заявок
     [HttpGet]
     public ActionResult<IEnumerable<TicketResponse>> GetAll()
     {
@@ -26,7 +35,6 @@ public class TicketsController : ControllerBase
         return Ok(tickets);
     }
 
-    // Получение одной заявки
     [HttpGet("{id:int}")]
     public ActionResult<TicketResponse> GetById(int id)
     {
@@ -43,12 +51,17 @@ public class TicketsController : ControllerBase
         return Ok(ToResponse(ticket));
     }
 
-    // Создание заявки
     [HttpPost]
+    [Authorize(Roles = "dispatcher")]
     public ActionResult<TicketResponse> Create(
         [FromBody] CreateTicketRequest request)
     {
-        var ticket = _service.Create(request);
+        var userId = GetCurrentUserId();
+
+        if (userId == null)
+            return Unauthorized();
+
+        var ticket = _service.Create(request, userId.Value);
 
         return CreatedAtAction(
             nameof(GetById),
@@ -57,12 +70,24 @@ public class TicketsController : ControllerBase
         );
     }
 
-    // Назначение исполнителя
     [HttpPatch("{id:int}/assignee")]
-    public ActionResult<TicketResponse> AssignAssignee(
+    [Authorize(Roles = "dispatcher")]
+    public async Task<ActionResult<TicketResponse>> AssignAssignee(
         int id,
         [FromBody] AssignAssigneeRequest request)
     {
+        var engineerExists = await _db.Users.AnyAsync(
+            u => u.Id == request.AssigneeUserId &&
+                 u.Role == "engineer");
+
+        if (!engineerExists)
+        {
+            return BadRequest(new
+            {
+                error = "Указанный пользователь не является инженером."
+            });
+        }
+
         var ticket = _service.AssignAssignee(
             id,
             request.AssigneeUserId
@@ -79,12 +104,32 @@ public class TicketsController : ControllerBase
         return Ok(ToResponse(ticket));
     }
 
-    // Изменение статуса
     [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "engineer")]
     public ActionResult<TicketResponse> ChangeStatus(
         int id,
         [FromBody] ChangeTicketStatusRequest request)
     {
+        var userId = GetCurrentUserId();
+
+        if (userId == null)
+            return Unauthorized();
+
+        var existingTicket = _service.GetById(id);
+
+        if (existingTicket == null)
+        {
+            return NotFound(new
+            {
+                error = $"Заявка с id={id} не найдена"
+            });
+        }
+
+        if (existingTicket.AssigneeUserId != userId.Value)
+        {
+            return Forbid();
+        }
+
         var result = _service.ChangeStatus(
             id,
             request.Status
@@ -109,7 +154,16 @@ public class TicketsController : ControllerBase
         return Ok(ToResponse(result.Ticket));
     }
 
-    // Преобразование модели в DTO ответа
+    private int? GetCurrentUserId()
+    {
+        var value = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        return int.TryParse(value, out var userId)
+            ? userId
+            : null;
+    }
+
     private static TicketResponse ToResponse(Ticket ticket)
     {
         return new TicketResponse

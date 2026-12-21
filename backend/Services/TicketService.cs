@@ -14,7 +14,7 @@ public interface ITicketService
 
     Ticket? GetById(int id);
 
-    Ticket Create(CreateTicketRequest request);
+    Ticket Create(CreateTicketRequest request, int createdByUserId);
 
     Ticket? AssignAssignee(int id, int assigneeUserId);
 
@@ -50,22 +50,58 @@ public class TicketService : ITicketService
             .FirstOrDefault(t => t.Id == id);
     }
 
-    public Ticket Create(CreateTicketRequest request)
+    public Ticket Create(
+        CreateTicketRequest request,
+        int createdByUserId)
     {
+        using var transaction = _context.Database.BeginTransaction();
+
+        var year = DateTime.UtcNow.Year;
+        var prefix = $"АН-{year}-";
+
+        // Блокируем генерацию номеров для текущего года.
+        var lockKey = 20260000L + year;
+
+        _context.Database.ExecuteSqlInterpolated(
+            $"SELECT pg_advisory_xact_lock({lockKey})"
+        );
+
+        // Получаем существующие номера заявок текущего года.
+        var existingNumbers = _context.Tickets
+            .Where(t => t.Number.StartsWith(prefix))
+            .Select(t => t.Number)
+            .ToList();
+
+        var maxNumber = existingNumbers
+            .Select(number =>
+            {
+                var suffix = number.Substring(prefix.Length);
+
+                return int.TryParse(suffix, out var value)
+                    ? value
+                    : 0;
+            })
+            .DefaultIfEmpty(0)
+            .Max();
+
+        var nextNumber = maxNumber + 1;
+
         var ticket = new Ticket
         {
-            Number = $"АН-{DateTime.UtcNow.Year}-{Guid.NewGuid():N}"[..30],
+            Number = $"{prefix}{nextNumber:D4}",
             Title = request.Title.Trim(),
             Description = request.Description.Trim(),
             MeterId = request.MeterId,
             Status = "New",
             AssigneeUserId = null,
-            CreatedByUserId = null,
+            CreatedByUserId = createdByUserId,
             CreatedAt = DateTime.UtcNow
         };
 
         _context.Tickets.Add(ticket);
         _context.SaveChanges();
+
+        transaction.Commit();
 
         return ticket;
     }
