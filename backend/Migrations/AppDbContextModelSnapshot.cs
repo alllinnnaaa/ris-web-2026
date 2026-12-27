@@ -52,6 +52,29 @@ namespace backend.Migrations
                     b.ToTable("meters", (string)null);
                 });
 
+            modelBuilder.Entity("backend.Models.RoleLookup", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Name")
+                        .HasName("roles_pkey");
+
+                    b.ToTable("roles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Name = "dispatcher"
+                        },
+                        new
+                        {
+                            Name = "engineer"
+                        });
+                });
+
             modelBuilder.Entity("backend.Models.Ticket", b =>
                 {
                     b.Property<int>("Id")
@@ -93,7 +116,8 @@ namespace backend.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
                     b.Property<string>("Title")
@@ -125,6 +149,37 @@ namespace backend.Migrations
                             t.HasCheckConstraint("tickets_status_check", "status IN ('New', 'InProgress', 'Closed', 'Cancelled')");
 
                             t.HasCheckConstraint("tickets_title_check", "char_length(title) BETWEEN 5 AND 80");
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.TicketStatusLookup", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Name")
+                        .HasName("ticket_statuses_pkey");
+
+                    b.ToTable("ticket_statuses", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Name = "New"
+                        },
+                        new
+                        {
+                            Name = "InProgress"
+                        },
+                        new
+                        {
+                            Name = "Closed"
+                        },
+                        new
+                        {
+                            Name = "Cancelled"
                         });
                 });
 
@@ -172,6 +227,8 @@ namespace backend.Migrations
                     b.HasAlternateKey("Email")
                         .HasName("users_email_key");
 
+                    b.HasIndex("Role");
+
                     b.HasIndex("Username")
                         .IsUnique()
                         .HasDatabaseName("users_username_key");
@@ -199,6 +256,27 @@ namespace backend.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("tickets_meter_id_fkey");
+
+                    b.HasOne("backend.Models.TicketStatusLookup", "StatusInfo")
+                        .WithMany()
+                        .HasForeignKey("Status")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("tickets_status_fkey");
+
+                    b.Navigation("StatusInfo");
+                });
+
+            modelBuilder.Entity("backend.Models.User", b =>
+                {
+                    b.HasOne("backend.Models.RoleLookup", "RoleInfo")
+                        .WithMany()
+                        .HasForeignKey("Role")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("users_role_fkey");
+
+                    b.Navigation("RoleInfo");
                 });
 #pragma warning restore 612, 618
         }

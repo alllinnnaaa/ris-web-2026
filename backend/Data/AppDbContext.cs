@@ -1,4 +1,3 @@
-
 using backend.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,16 +13,57 @@ public class AppDbContext : DbContext
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Meter> Meters => Set<Meter>();
+    public DbSet<RoleLookup> Roles => Set<RoleLookup>();
+    public DbSet<TicketStatusLookup> TicketStatuses => Set<TicketStatusLookup>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.Entity<RoleLookup>(entity =>
+        {
+            entity.ToTable("roles");
+
+            entity.HasKey(r => r.Name)
+                .HasName("roles_pkey");
+
+            entity.Property(r => r.Name)
+                .HasColumnName("name")
+                .HasMaxLength(30)
+                .IsRequired();
+
+            entity.HasData(
+                new RoleLookup { Name = "dispatcher" },
+                new RoleLookup { Name = "engineer" }
+            );
+        });
+
+        modelBuilder.Entity<TicketStatusLookup>(entity =>
+        {
+            entity.ToTable("ticket_statuses");
+
+            entity.HasKey(s => s.Name)
+                .HasName("ticket_statuses_pkey");
+
+            entity.Property(s => s.Name)
+                .HasColumnName("name")
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.HasData(
+                new TicketStatusLookup { Name = "New" },
+                new TicketStatusLookup { Name = "InProgress" },
+                new TicketStatusLookup { Name = "Closed" },
+                new TicketStatusLookup { Name = "Cancelled" }
+            );
+        });
+
         modelBuilder.Entity<User>(entity =>
         {
             entity.ToTable("users");
 
-            entity.HasKey(u => u.Id).HasName("users_pkey");
+            entity.HasKey(u => u.Id)
+                .HasName("users_pkey");
 
             entity.Property(u => u.Id)
                 .HasColumnName("id")
@@ -59,13 +99,21 @@ public class AppDbContext : DbContext
             entity.HasIndex(u => u.Username)
                 .IsUnique()
                 .HasDatabaseName("users_username_key");
+
+            entity.HasOne(u => u.RoleInfo)
+                .WithMany()
+                .HasForeignKey(u => u.Role)
+                .HasPrincipalKey(r => r.Name)
+                .HasConstraintName("users_role_fkey")
+                .OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<Meter>(entity =>
         {
             entity.ToTable("meters");
 
-            entity.HasKey(m => m.Id).HasName("meters_pkey");
+            entity.HasKey(m => m.Id)
+                .HasName("meters_pkey");
 
             entity.Property(m => m.Id)
                 .HasColumnName("id")
@@ -102,7 +150,8 @@ public class AppDbContext : DbContext
                     "status IN ('New', 'InProgress', 'Closed', 'Cancelled')");
             });
 
-            entity.HasKey(t => t.Id).HasName("tickets_pkey");
+            entity.HasKey(t => t.Id)
+                .HasName("tickets_pkey");
 
             entity.Property(t => t.Id)
                 .HasColumnName("id")
@@ -129,6 +178,7 @@ public class AppDbContext : DbContext
 
             entity.Property(t => t.Status)
                 .HasColumnName("status")
+                .HasMaxLength(20)
                 .IsRequired();
 
             entity.Property(t => t.CreatedAt)
@@ -151,6 +201,13 @@ public class AppDbContext : DbContext
 
             entity.HasIndex(t => t.MeterId)
                 .HasDatabaseName("tickets_meter_id_idx");
+
+            entity.HasOne(t => t.StatusInfo)
+                .WithMany()
+                .HasForeignKey(t => t.Status)
+                .HasPrincipalKey(s => s.Name)
+                .HasConstraintName("tickets_status_fkey")
+                .OnDelete(DeleteBehavior.NoAction);
 
             entity.HasOne<Meter>()
                 .WithMany()

@@ -2,7 +2,25 @@
 -- Выполнять ПОСЛЕ применения миграций EF Core.
 -- Пароли и их хеши в этом файле не хранятся.
 
--- 1. Демонстрационные пользователи
+-- 1. Справочник ролей
+
+INSERT INTO roles (name)
+VALUES
+    ('dispatcher'),
+    ('engineer')
+ON CONFLICT (name) DO NOTHING;
+
+-- 2. Справочник статусов заявок
+
+INSERT INTO ticket_statuses (name)
+VALUES
+    ('New'),
+    ('InProgress'),
+    ('Closed'),
+    ('Cancelled')
+ON CONFLICT (name) DO NOTHING;
+
+-- 3. Демонстрационные пользователи
 
 INSERT INTO users (
     full_name,
@@ -32,7 +50,7 @@ SET
     email = EXCLUDED.email,
     role = EXCLUDED.role;
 
--- 2. Счётчики электроэнергии
+-- 4. Счётчики электроэнергии
 
 INSERT INTO meters (
     meter_number,
@@ -43,7 +61,7 @@ VALUES
     ('METER-002', 'ул. Мира, д. 25')
 ON CONFLICT (meter_number) DO NOTHING;
 
--- 3. Демонстрационные заявки
+-- 5. Демонстрационные заявки
 
 INSERT INTO tickets (
     number,
