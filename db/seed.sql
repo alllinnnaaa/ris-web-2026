@@ -1,22 +1,50 @@
--- ЛР9: учебные данные
+-- ЛР9: учебные данные для системы учёта заявок
+-- Выполнять ПОСЛЕ применения миграций EF Core.
+-- Пароли и их хеши в этом файле не хранятся.
 
--- 1. Пользователи
-INSERT INTO users (full_name, email)
+-- 1. Демонстрационные пользователи
+
+INSERT INTO users (
+    full_name,
+    email,
+    username,
+    password_hash,
+    role
+)
 VALUES
-    ('Сидоров Сидор Сидорович', 'sidorov@example.com'),
-    ('Николаев Николай Николаевич', 'nikolaev@example.com')
-ON CONFLICT (email) DO NOTHING;
-
+    (
+        'Диспетчер энергослужбы',
+        'dispatcher@energy.local',
+        'dispatcher',
+        NULL,
+        'dispatcher'
+    ),
+    (
+        'Инженер-энергетик',
+        'engineer@energy.local',
+        'engineer',
+        NULL,
+        'engineer'
+    )
+ON CONFLICT (username) DO UPDATE
+SET
+    full_name = EXCLUDED.full_name,
+    email = EXCLUDED.email,
+    role = EXCLUDED.role;
 
 -- 2. Счётчики электроэнергии
-INSERT INTO meters (meter_number, address)
+
+INSERT INTO meters (
+    meter_number,
+    address
+)
 VALUES
     ('METER-001', 'ул. Ленина, д. 10'),
     ('METER-002', 'ул. Мира, д. 25')
 ON CONFLICT (meter_number) DO NOTHING;
 
+-- 3. Демонстрационные заявки
 
--- 3. Заявки с четырьмя допустимыми статусами
 INSERT INTO tickets (
     number,
     title,
@@ -33,7 +61,7 @@ VALUES
     'Обнаружено необычно высокое потребление электроэнергии.',
     (SELECT id FROM meters WHERE meter_number = 'METER-001'),
     'New',
-    (SELECT id FROM users WHERE email = 'sidorov@example.com'),
+    (SELECT id FROM users WHERE username = 'dispatcher'),
     NULL
 ),
 (
@@ -42,8 +70,8 @@ VALUES
     'Необходимо проверить корректность показаний счётчика.',
     (SELECT id FROM meters WHERE meter_number = 'METER-002'),
     'InProgress',
-    (SELECT id FROM users WHERE email = 'sidorov@example.com'),
-    (SELECT id FROM users WHERE email = 'nikolaev@example.com')
+    (SELECT id FROM users WHERE username = 'dispatcher'),
+    (SELECT id FROM users WHERE username = 'engineer')
 ),
 (
     'АН-2026-0003',
@@ -51,16 +79,16 @@ VALUES
     'Требуется провести анализ изменения расхода энергии.',
     (SELECT id FROM meters WHERE meter_number = 'METER-001'),
     'Closed',
-    (SELECT id FROM users WHERE email = 'nikolaev@example.com'),
-    (SELECT id FROM users WHERE email = 'sidorov@example.com')
+    (SELECT id FROM users WHERE username = 'dispatcher'),
+    (SELECT id FROM users WHERE username = 'engineer')
 ),
 (
     'АН-2026-0004',
-    'Проверка аномалии',
+    'Проверка обнаруженной аномалии',
     'Заявка отменена после повторной проверки данных.',
     (SELECT id FROM meters WHERE meter_number = 'METER-002'),
     'Cancelled',
-    (SELECT id FROM users WHERE email = 'sidorov@example.com'),
+    (SELECT id FROM users WHERE username = 'dispatcher'),
     NULL
 )
 ON CONFLICT (number) DO NOTHING;
