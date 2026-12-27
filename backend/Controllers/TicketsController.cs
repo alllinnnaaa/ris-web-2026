@@ -1,4 +1,5 @@
 
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using backend.Data;
 using backend.Dtos;
@@ -126,7 +127,7 @@ public class TicketsController : ControllerBase
 
     [HttpPost]
     [Authorize(Roles = "dispatcher")]
-    public ActionResult<TicketResponse> Create(
+    public async Task<ActionResult<TicketResponse>> Create(
         [FromBody] CreateTicketRequest request)
     {
         var userId = GetCurrentUserId();
@@ -134,13 +135,36 @@ public class TicketsController : ControllerBase
         if (userId == null)
             return Unauthorized();
 
-        var ticket = _service.Create(request, userId.Value);
+        var meterExists = await _db.Meters
+            .AnyAsync(m => m.Id == request.MeterId);
 
-        return CreatedAtAction(
-            nameof(GetById),
-            new { id = ticket.Id },
-            ToResponse(ticket)
-        );
+        if (!meterExists)
+        {
+            return BadRequest(new
+            {
+                error = "Счётчик с указанным идентификатором не найден.",
+                field = "meterId"
+            });
+        }
+
+        try
+        {
+            var ticket = _service.Create(request, userId.Value);
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = ticket.Id },
+                ToResponse(ticket)
+            );
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new
+            {
+                error = ex.Message,
+                field = ex.Data["field"]?.ToString()
+            });
+        }
     }
 
     [HttpPatch("{id:int}/assignee")]
@@ -157,7 +181,8 @@ public class TicketsController : ControllerBase
         {
             return BadRequest(new
             {
-                error = "Указанный пользователь не является инженером."
+                error = "Указанный пользователь не является инженером.",
+                field = "assigneeUserId"
             });
         }
 

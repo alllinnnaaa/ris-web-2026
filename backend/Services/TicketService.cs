@@ -1,4 +1,5 @@
 
+using System.ComponentModel.DataAnnotations;
 using backend.Data;
 using backend.Dtos;
 using backend.Models;
@@ -54,7 +55,51 @@ public class TicketService : ITicketService
         CreateTicketRequest request,
         int createdByUserId)
     {
+        var title = request.Title?.Trim() ?? string.Empty;
+        var description = request.Description?.Trim() ?? string.Empty;
+
+        // Проверяем данные до обращения к базе.
+        if (title.Length < 5 || title.Length > 80)
+        {
+            var exception = new ValidationException(
+                "Заголовок должен быть от 5 до 80 символов."
+            );
+            exception.Data["field"] = "title";
+            throw exception;
+        }
+
+        if (description.Length < 10 || description.Length > 500)
+        {
+            var exception = new ValidationException(
+                "Описание должно быть от 10 до 500 символов."
+            );
+            exception.Data["field"] = "description";
+            throw exception;
+        }
+
+        if (request.MeterId <= 0)
+        {
+            var exception = new ValidationException(
+                "Идентификатор счётчика должен быть больше нуля."
+            );
+            exception.Data["field"] = "meterId";
+            throw exception;
+        }
+
         using var transaction = _context.Database.BeginTransaction();
+
+        // Дополнительно проверяем существование счётчика.
+        var meterExists = _context.Meters
+            .Any(m => m.Id == request.MeterId);
+
+        if (!meterExists)
+        {
+            var exception = new ValidationException(
+                "Счётчик с указанным идентификатором не найден."
+            );
+            exception.Data["field"] = "meterId";
+            throw exception;
+        }
 
         var year = DateTime.UtcNow.Year;
         var prefix = $"АН-{year}-";
@@ -89,8 +134,8 @@ public class TicketService : ITicketService
         var ticket = new Ticket
         {
             Number = $"{prefix}{nextNumber:D4}",
-            Title = request.Title.Trim(),
-            Description = request.Description.Trim(),
+            Title = title,
+            Description = description,
             MeterId = request.MeterId,
             Status = "New",
             AssigneeUserId = null,
